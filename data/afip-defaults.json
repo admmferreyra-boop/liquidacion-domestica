@@ -1,15 +1,15 @@
 {
   "version": 6,
-  "lastUpdated": "2026-11-07",
-  "fuente": "ARCA / Resolución CNTCP 6/2026 — Octubre 2026",
+  "lastUpdated": "2026-11-29",
+  "fuente": "ARCA / IgnacioOnline — Noviembre 2026 (Res. CNTCP 6/2026 rectificada por Res. 7/2026, Anexo 4)",
   "categorias": [
     {
       "id": 1,
       "nombre": "Supervisor/a",
       "descripcion": "Coordinación y control de tareas",
       "modalidades": {
-        "con_retiro": { "valor_hora": 4805.82, "valor_mensual": 599514.52 },
-        "sin_retiro": { "valor_hora": 5215.59, "valor_mensual": 661702.46 }
+        "con_retiro": { "valor_hora": 4923.44, "valor_mensual": 614186.76 },
+        "sin_retiro": { "valor_hora": 5339.08, "valor_mensual": 677369.70 }
       }
     },
     {
@@ -17,8 +17,8 @@
       "nombre": "Tareas específicas",
       "descripcion": "Personal con tareas específicas",
       "modalidades": {
-        "con_retiro": { "valor_hora": 4580.80, "valor_mensual": 560776.33 },
-        "sin_retiro": { "valor_hora": 4973.38, "valor_mensual": 618187.89 }
+        "con_retiro": { "valor_hora": 4695.59, "valor_mensual": 574828.75 },
+        "sin_retiro": { "valor_hora": 5093.82, "valor_mensual": 633158.89 }
       }
     },
     {
@@ -26,7 +26,7 @@
       "nombre": "Caseros/as",
       "descripcion": "Personal para tareas de casería",
       "modalidades": {
-        "sin_retiro": { "valor_hora": 4337.53, "valor_mensual": 548429.23 }
+        "sin_retiro": { "valor_hora": 4447.11, "valor_mensual": 562284.09 }
       }
     },
     {
@@ -34,8 +34,8 @@
       "nombre": "Cuidado de personas",
       "descripcion": "Asistencia y cuidados de personas",
       "modalidades": {
-        "con_retiro": { "valor_hora": 4337.53, "valor_mensual": 548429.23 },
-        "sin_retiro": { "valor_hora": 4801.52, "valor_mensual": 605050.00 }
+        "con_retiro": { "valor_hora": 4447.11, "valor_mensual": 562284.09 },
+        "sin_retiro": { "valor_hora": 4918.66, "valor_mensual": 619810.80 }
       }
     },
     {
@@ -43,8 +43,8 @@
       "nombre": "Tareas generales",
       "descripcion": "Personal para tareas generales",
       "modalidades": {
-        "con_retiro": { "valor_hora": 4064.08, "valor_mensual": 498582.06 },
-        "sin_retiro": { "valor_hora": 4337.53, "valor_mensual": 548429.23 }
+        "con_retiro": { "valor_hora": 4170.52, "valor_mensual": 511639.37 },
+        "sin_retiro": { "valor_hora": 4447.11, "valor_mensual": 562284.09 }
       }
     }
   ],
@@ -54,8 +54,8 @@
       "nombre": "Supervisor/a",
       "descripcion": "Coordinación y control de tareas",
       "modalidades": {
-        "con_retiro": { "valor_hora": 4805.82, "valor_mensual": 599514.52 },
-        "sin_retiro": { "valor_hora": 5215.59, "valor_mensual": 661702.46 }
+        "con_retiro": { "valor_hora": 4923.44, "valor_mensual": 614186.76 },
+        "sin_retiro": { "valor_hora": 5339.08, "valor_mensual": 677369.70 }
       }
     },
     {
@@ -63,8 +63,8 @@
       "nombre": "Tareas específicas",
       "descripcion": "Personal con tareas específicas",
       "modalidades": {
-        "con_retiro": { "valor_hora": 4580.80, "valor_mensual": 560776.33 },
-        "sin_retiro": { "valor_hora": 4973.38, "valor_mensual": 618187.89 }
+        "con_retiro": { "valor_hora": 4695.59, "valor_mensual": 574828.75 },
+        "sin_retiro": { "valor_hora": 5093.82, "valor_mensual": 633158.89 }
       }
     },
     {
@@ -72,7 +72,7 @@
       "nombre": "Caseros/as",
       "descripcion": "Personal para tareas de casería",
       "modalidades": {
-        "sin_retiro": { "valor_hora": 4337.53, "valor_mensual": 548429.23 }
+        "sin_retiro": { "valor_hora": 4447.11, "valor_mensual": 562284.09 }
       }
     },
     {
@@ -80,8 +80,8 @@
       "nombre": "Cuidado de personas",
       "descripcion": "Asistencia y cuidados de personas",
       "modalidades": {
-        "con_retiro": { "valor_hora": 4337.53, "valor_mensual": 548429.23 },
-        "sin_retiro": { "valor_hora": 4801.52, "valor_mensual": 605050.00 }
+        "con_retiro": { "valor_hora": 4447.11, "valor_mensual": 562284.09 },
+        "sin_retiro": { "valor_hora": 4918.66, "valor_mensual": 619810.80 }
       }
     },
     {
@@ -89,13 +89,13 @@
       "nombre": "Tareas generales",
       "descripcion": "Personal para tareas generales",
       "modalidades": {
-        "con_retiro": { "valor_hora": 4064.08, "valor_mensual": 498582.06 },
-        "sin_retiro": { "valor_hora": 4337.53, "valor_mensual": 548429.23 }
+        "con_retiro": { "valor_hora": 4170.52, "valor_mensual": 511639.37 },
+        "sin_retiro": { "valor_hora": 4447.11, "valor_mensual": 562284.09 }
       }
     }
   ],
   "sumaNoRemunerativa": {
-    "nota": "Suma POR ÚNICA VEZ — agosto 2026 (Res. 6/2026), pagada junto con los haberes de agosto. En octubre NO corresponde suma aparte: el tramo del 50% ($4.000/$5.750/$10.000) ya está incorporado en los valores de la escala (con el 25% de septiembre suma 75%). Resta incorporar el 25% final en noviembre.",
+    "nota": "INERTE desde noviembre 2026: el 100% de la suma no remunerativa de agosto 2026 ya está integrado en la escala básica de la Res. CNTCP 6/2026 rectificada por Res. 7/2026. NO corresponde pago aparte. Los brackets se conservan solo por compatibilidad con el código existente.",
     "brackets": [
       { "maxHoras": 12, "etiqueta": "< 12h semanales", "monto": 8000 },
       { "minHoras": 12, "maxHoras": 16, "etiqueta": "12 a < 16h semanales", "monto": 11500 },

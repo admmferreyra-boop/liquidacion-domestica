@@ -12,15 +12,15 @@ LD.Categories = (function () {
   var DATA_URL = 'data/afip-defaults.json';
 
   /* Escala ARCA — valores oficiales embebidos como fallback offline
-     Octubre 2026: Res. CNTCP 6/2026, Anexo 3, PDF oficial ARCA */
+     Noviembre 2026: Res. CNTCP 6/2026 rectificada por Res. 7/2026, Anexo 4 */
   var CATEGORIAS_AFIP = [
     {
       id: 1,
       nombre: 'Supervisor/a',
       descripcion: 'Coordinación y control de tareas',
       modalidades: {
-        con_retiro: { valor_hora: 4805.82, valor_mensual: 599514.52 },
-        sin_retiro: { valor_hora: 5215.59, valor_mensual: 661702.46 }
+        con_retiro: { valor_hora: 4923.44, valor_mensual: 614186.76 },
+        sin_retiro: { valor_hora: 5339.08, valor_mensual: 677369.70 }
       }
     },
     {
@@ -28,8 +28,8 @@ LD.Categories = (function () {
       nombre: 'Tareas específicas',
       descripcion: 'Personal con tareas específicas',
       modalidades: {
-        con_retiro: { valor_hora: 4580.80, valor_mensual: 560776.33 },
-        sin_retiro: { valor_hora: 4973.38, valor_mensual: 618187.89 }
+        con_retiro: { valor_hora: 4695.59, valor_mensual: 574828.75 },
+        sin_retiro: { valor_hora: 5093.82, valor_mensual: 633158.89 }
       }
     },
     {
@@ -37,7 +37,7 @@ LD.Categories = (function () {
       nombre: 'Caseros/as',
       descripcion: 'Personal para tareas de casería',
       modalidades: {
-        sin_retiro: { valor_hora: 4337.53, valor_mensual: 548429.23 }
+        sin_retiro: { valor_hora: 4447.11, valor_mensual: 562284.09 }
       }
     },
     {
@@ -45,8 +45,8 @@ LD.Categories = (function () {
       nombre: 'Cuidado de personas',
       descripcion: 'Asistencia y cuidados de personas',
       modalidades: {
-        con_retiro: { valor_hora: 4337.53, valor_mensual: 548429.23 },
-        sin_retiro: { valor_hora: 4801.52, valor_mensual: 605050.00 }
+        con_retiro: { valor_hora: 4447.11, valor_mensual: 562284.09 },
+        sin_retiro: { valor_hora: 4918.66, valor_mensual: 619810.80 }
       }
     },
     {
@@ -54,23 +54,23 @@ LD.Categories = (function () {
       nombre: 'Tareas generales',
       descripcion: 'Personal para tareas generales',
       modalidades: {
-        con_retiro: { valor_hora: 4064.08, valor_mensual: 498582.06 },
-        sin_retiro: { valor_hora: 4337.53, valor_mensual: 548429.23 }
+        con_retiro: { valor_hora: 4170.52, valor_mensual: 511639.37 },
+        sin_retiro: { valor_hora: 4447.11, valor_mensual: 562284.09 }
       }
     }
   ];
 
-  /* Escala IgnacioOnline — octubre 2026, opción alternativa.
-     Este mes coincide con ARCA en todas las categorías, incluida
-     tareas generales sin retiro (en septiembre esa fila difería). */
+  /* Escala IgnacioOnline — noviembre 2026, opción alternativa.
+     Res. CNTCP 6/2026 rectificada por Res. 7/2026, Anexo 4.
+     Coincide con ARCA en todas las categorías y modalidades. */
   var CATEGORIAS_IGNACIO = [
     {
       id: 1,
       nombre: 'Supervisor/a',
       descripcion: 'Coordinación y control de tareas',
       modalidades: {
-        con_retiro: { valor_hora: 4805.82, valor_mensual: 599514.52 },
-        sin_retiro: { valor_hora: 5215.59, valor_mensual: 661702.46 }
+        con_retiro: { valor_hora: 4923.44, valor_mensual: 614186.76 },
+        sin_retiro: { valor_hora: 5339.08, valor_mensual: 677369.70 }
       }
     },
     {
@@ -78,8 +78,8 @@ LD.Categories = (function () {
       nombre: 'Tareas específicas',
       descripcion: 'Personal con tareas específicas',
       modalidades: {
-        con_retiro: { valor_hora: 4580.80, valor_mensual: 560776.33 },
-        sin_retiro: { valor_hora: 4973.38, valor_mensual: 618187.89 }
+        con_retiro: { valor_hora: 4695.59, valor_mensual: 574828.75 },
+        sin_retiro: { valor_hora: 5093.82, valor_mensual: 633158.89 }
       }
     },
     {
@@ -87,7 +87,7 @@ LD.Categories = (function () {
       nombre: 'Caseros/as',
       descripcion: 'Personal para tareas de casería',
       modalidades: {
-        sin_retiro: { valor_hora: 4337.53, valor_mensual: 548429.23 }
+        sin_retiro: { valor_hora: 4447.11, valor_mensual: 562284.09 }
       }
     },
     {
@@ -95,8 +95,8 @@ LD.Categories = (function () {
       nombre: 'Cuidado de personas',
       descripcion: 'Asistencia y cuidados de personas',
       modalidades: {
-        con_retiro: { valor_hora: 4337.53, valor_mensual: 548429.23 },
-        sin_retiro: { valor_hora: 4801.52, valor_mensual: 605050.00 }
+        con_retiro: { valor_hora: 4447.11, valor_mensual: 562284.09 },
+        sin_retiro: { valor_hora: 4918.66, valor_mensual: 619810.80 }
       }
     },
     {
@@ -104,8 +104,8 @@ LD.Categories = (function () {
       nombre: 'Tareas generales',
       descripcion: 'Personal para tareas generales',
       modalidades: {
-        con_retiro: { valor_hora: 4064.08, valor_mensual: 498582.06 },
-        sin_retiro: { valor_hora: 4337.53, valor_mensual: 548429.23 }
+        con_retiro: { valor_hora: 4170.52, valor_mensual: 511639.37 },
+        sin_retiro: { valor_hora: 4447.11, valor_mensual: 562284.09 }
       }
     }
   ];
