@@ -1,347 +1,478 @@
 /* Liquidación Doméstica — categories.js
-   Datos AFIP: tabla default embedida, CRUD, validación, import/export JSON
-   Cuando se sirve desde GitHub Pages, busca automáticamente la última escala en data/afip-defaults.json */
+   Escalas salariales por período (CNTCP / ARCA).
+   - Al abrir la app descarga data/afip-defaults.json (publicado en GitHub Pages) y lo guarda en caché.
+   - Sin conexión usa la última escala descargada; si nunca hubo descarga, la embebida acá.
+   - Cada liquidación usa la escala vigente para el mes liquidado, no la última. */
 
 var LD = window.LD || {};
 
 LD.Categories = (function () {
   'use strict';
 
-  /* URL de la escala publicada (relativa — funciona en GitHub Pages)
-     Se puede cambiar a una URL absoluta si se aloja en otro lado */
-  var DATA_URL = 'data/afip-defaults.json';
+  var DATA_URLS = (function () {
+    var urls = [];
+    if (/^https?:$/.test(location.protocol)) urls.push('data/afip-defaults.json');
+    urls.push('https://admmferreyra-boop.github.io/liquidacion-domestica/data/afip-defaults.json');
+    return urls;
+  })();
 
-  /* Escala ARCA — valores oficiales embebidos como fallback offline
-     Noviembre 2026: Res. CNTCP 6/2026 rectificada por Res. 7/2026, Anexo 4 */
-  var CATEGORIAS_AFIP = [
-    {
-      id: 1,
-      nombre: 'Supervisor/a',
-      descripcion: 'Coordinación y control de tareas',
-      modalidades: {
-        con_retiro: { valor_hora: 4923.44, valor_mensual: 614186.76 },
-        sin_retiro: { valor_hora: 5339.08, valor_mensual: 677369.70 }
-      }
-    },
-    {
-      id: 2,
-      nombre: 'Tareas específicas',
-      descripcion: 'Personal con tareas específicas',
-      modalidades: {
-        con_retiro: { valor_hora: 4695.59, valor_mensual: 574828.75 },
-        sin_retiro: { valor_hora: 5093.82, valor_mensual: 633158.89 }
-      }
-    },
-    {
-      id: 3,
-      nombre: 'Caseros/as',
-      descripcion: 'Personal para tareas de casería',
-      modalidades: {
-        sin_retiro: { valor_hora: 4447.11, valor_mensual: 562284.09 }
-      }
-    },
-    {
-      id: 4,
-      nombre: 'Cuidado de personas',
-      descripcion: 'Asistencia y cuidados de personas',
-      modalidades: {
-        con_retiro: { valor_hora: 4447.11, valor_mensual: 562284.09 },
-        sin_retiro: { valor_hora: 4918.66, valor_mensual: 619810.80 }
-      }
-    },
-    {
-      id: 5,
-      nombre: 'Tareas generales',
-      descripcion: 'Personal para tareas generales',
-      modalidades: {
-        con_retiro: { valor_hora: 4170.52, valor_mensual: 511639.37 },
-        sin_retiro: { valor_hora: 4447.11, valor_mensual: 562284.09 }
-      }
-    }
-  ];
+  var CACHE_KEY = 'escalas';
+  var DIAS_ALERTA = 40; // si la escala no se verificó en este plazo, se avisa
 
-  /* Escala IgnacioOnline — noviembre 2026, opción alternativa.
-     Res. CNTCP 6/2026 rectificada por Res. 7/2026, Anexo 4.
-     Coincide con ARCA en todas las categorías y modalidades. */
-  var CATEGORIAS_IGNACIO = [
-    {
-      id: 1,
-      nombre: 'Supervisor/a',
-      descripcion: 'Coordinación y control de tareas',
-      modalidades: {
-        con_retiro: { valor_hora: 4923.44, valor_mensual: 614186.76 },
-        sin_retiro: { valor_hora: 5339.08, valor_mensual: 677369.70 }
+  /* Fallback offline — actualizar junto con data/afip-defaults.json */
+  var EMBEBIDO = {
+    lastUpdated: '2026-12-08',
+    ultimaVerificacion: '2026-12-08',
+    escalas: [
+      {
+        "periodo": "2026-11",
+        "resolucion": "Res. CNTCP 6/2026 rect. 7/2026 — Anexo 4",
+        "categorias": [
+          {
+            "id": 1,
+            "nombre": "Supervisor/a",
+            "descripcion": "Coordinación y control de tareas",
+            "modalidades": {
+              "con_retiro": {
+                "valor_hora": 4923.44,
+                "valor_mensual": 614186.76
+              },
+              "sin_retiro": {
+                "valor_hora": 5339.08,
+                "valor_mensual": 677369.7
+              }
+            }
+          },
+          {
+            "id": 2,
+            "nombre": "Tareas específicas",
+            "descripcion": "Personal con tareas específicas",
+            "modalidades": {
+              "con_retiro": {
+                "valor_hora": 4695.59,
+                "valor_mensual": 574828.75
+              },
+              "sin_retiro": {
+                "valor_hora": 5093.82,
+                "valor_mensual": 633158.89
+              }
+            }
+          },
+          {
+            "id": 3,
+            "nombre": "Caseros/as",
+            "descripcion": "Personal para tareas de casería",
+            "modalidades": {
+              "sin_retiro": {
+                "valor_hora": 4447.11,
+                "valor_mensual": 562284.09
+              }
+            }
+          },
+          {
+            "id": 4,
+            "nombre": "Cuidado de personas",
+            "descripcion": "Asistencia y cuidados de personas",
+            "modalidades": {
+              "con_retiro": {
+                "valor_hora": 4447.11,
+                "valor_mensual": 562284.09
+              },
+              "sin_retiro": {
+                "valor_hora": 4918.66,
+                "valor_mensual": 619810.8
+              }
+            }
+          },
+          {
+            "id": 5,
+            "nombre": "Tareas generales",
+            "descripcion": "Personal para tareas generales",
+            "modalidades": {
+              "con_retiro": {
+                "valor_hora": 4170.52,
+                "valor_mensual": 511639.37
+              },
+              "sin_retiro": {
+                "valor_hora": 4447.11,
+                "valor_mensual": 562284.09
+              }
+            }
+          }
+        ]
+      },
+      {
+        "periodo": "2026-12",
+        "resolucion": "Res. CNTCP 6/2026 rect. 7/2026 — Anexo 5",
+        "categorias": [
+          {
+            "id": 1,
+            "nombre": "Supervisor/a",
+            "descripcion": "Coordinación y control de tareas",
+            "modalidades": {
+              "con_retiro": {
+                "valor_hora": 5002.21,
+                "valor_mensual": 624013.75
+              },
+              "sin_retiro": {
+                "valor_hora": 5424.5,
+                "valor_mensual": 688207.61
+              }
+            }
+          },
+          {
+            "id": 2,
+            "nombre": "Tareas específicas",
+            "descripcion": "Personal con tareas específicas",
+            "modalidades": {
+              "con_retiro": {
+                "valor_hora": 4770.72,
+                "valor_mensual": 584026.01
+              },
+              "sin_retiro": {
+                "valor_hora": 5175.33,
+                "valor_mensual": 643289.43
+              }
+            }
+          },
+          {
+            "id": 3,
+            "nombre": "Caseros/as",
+            "descripcion": "Personal para tareas de casería",
+            "modalidades": {
+              "sin_retiro": {
+                "valor_hora": 4518.27,
+                "valor_mensual": 571280.64
+              }
+            }
+          },
+          {
+            "id": 4,
+            "nombre": "Cuidado de personas",
+            "descripcion": "Asistencia y cuidados de personas",
+            "modalidades": {
+              "con_retiro": {
+                "valor_hora": 4518.27,
+                "valor_mensual": 571280.64
+              },
+              "sin_retiro": {
+                "valor_hora": 4997.36,
+                "valor_mensual": 629727.77
+              }
+            }
+          },
+          {
+            "id": 5,
+            "nombre": "Tareas generales",
+            "descripcion": "Personal para tareas generales",
+            "modalidades": {
+              "con_retiro": {
+                "valor_hora": 4237.25,
+                "valor_mensual": 519825.6
+              },
+              "sin_retiro": {
+                "valor_hora": 4518.27,
+                "valor_mensual": 571280.64
+              }
+            }
+          }
+        ]
       }
-    },
-    {
-      id: 2,
-      nombre: 'Tareas específicas',
-      descripcion: 'Personal con tareas específicas',
-      modalidades: {
-        con_retiro: { valor_hora: 4695.59, valor_mensual: 574828.75 },
-        sin_retiro: { valor_hora: 5093.82, valor_mensual: 633158.89 }
-      }
-    },
-    {
-      id: 3,
-      nombre: 'Caseros/as',
-      descripcion: 'Personal para tareas de casería',
-      modalidades: {
-        sin_retiro: { valor_hora: 4447.11, valor_mensual: 562284.09 }
-      }
-    },
-    {
-      id: 4,
-      nombre: 'Cuidado de personas',
-      descripcion: 'Asistencia y cuidados de personas',
-      modalidades: {
-        con_retiro: { valor_hora: 4447.11, valor_mensual: 562284.09 },
-        sin_retiro: { valor_hora: 4918.66, valor_mensual: 619810.80 }
-      }
-    },
-    {
-      id: 5,
-      nombre: 'Tareas generales',
-      descripcion: 'Personal para tareas generales',
-      modalidades: {
-        con_retiro: { valor_hora: 4170.52, valor_mensual: 511639.37 },
-        sin_retiro: { valor_hora: 4447.11, valor_mensual: 562284.09 }
-      }
-    }
-  ];
-
-  var FUENTES = {
-    afip: { nombre: 'ARCA (oficial)', data: CATEGORIAS_AFIP },
-    ignacio: { nombre: 'IgnacioOnline', data: CATEGORIAS_IGNACIO }
+    ]
   };
 
-  var categorias = null;
-  var fuenteActiva = 'afip';
-  var datosRemotos = null;
+  var base = null;        // datos oficiales normalizados { escalas, ultimaVerificacion, ... }
+  var escalas = null;     // copia de trabajo (admite ediciones manuales)
+  var origen = 'embebida';
+  var estadoDescarga = 'pendiente'; // pendiente | ok | error
+  var listeners = [];
 
-  /* Valores de suma no remunerativa y aumentos — se actualizan desde el JSON remoto */
-  var snrBrackets = [
-    { maxHoras: 12, monto: 8000 },
-    { minHoras: 12, maxHoras: 16, monto: 11500 },
-    { minHoras: 16, monto: 20000 }
-  ];
+  var snrBrackets = [];
+  var aumentosProgramados = [];
 
-  var aumentosProgramados = []; // Sin aumentos programados — la escala se actualiza mes a mes en data/afip-defaults.json
+  /* ------------------------------------------------------------------ */
+  /*  Utilidades                                                        */
+  /* ------------------------------------------------------------------ */
+  function clonar(x) { return JSON.parse(JSON.stringify(x)); }
 
-  function getFuenteDefault( fuente ) {
-    var entry = FUENTES[fuente] || FUENTES.afip;
-    return clonar( entry.data );
+  function claveP(mes, anio) {
+    return anio + '-' + (mes < 10 ? '0' : '') + mes;
   }
 
-  function cargar() {
-    if (categorias !== null) return;
-    fuenteActiva = 'afip';
-    categorias = clonar(CATEGORIAS_AFIP);
-
-    // Intentar descargar la última escala publicada (sin bloquear — si falla usa la embebida)
-    fetchActualizacion();
+  function hoyISO() {
+    var d = new Date();
+    return claveP(d.getMonth() + 1, d.getFullYear()) + '-' + (d.getDate() < 10 ? '0' : '') + d.getDate();
   }
 
-  function fetchActualizacion() {
-    var xhr = new XMLHttpRequest();
-    xhr.open('GET', DATA_URL + '?_=' + Date.now(), true); // cachebuster
-    xhr.timeout = 5000; // 5 segundos de timeout
-
-    xhr.onload = function () {
-      if (xhr.status === 200) {
-        try {
-          var data = JSON.parse(xhr.responseText);
-          if (data && Array.isArray(data.categorias) && data.categorias.length > 0) {
-            datosRemotos = data;
-            // Actualizar las fuentes con los datos remotos
-            categorias = data.categorias;
-            // Actualizar también las embebidas para que resetToDefaults use las nuevas
-            actualizarDefaults(data);
-          }
-        } catch (e) {
-          // JSON inválido — seguir con defaults
-        }
-      }
-    };
-    // Si falla (offline, timeout, etc) — se queda con los defaults embebidos
-    xhr.send();
+  function diasEntre(isoA, isoB) {
+    var a = new Date(isoA + 'T00:00:00');
+    var b = new Date(isoB + 'T00:00:00');
+    return Math.round((b - a) / 86400000);
   }
 
-  function actualizarDefaults(data) {
-    CATEGORIAS_AFIP.length = 0;
-    CATEGORIAS_IGNACIO.length = 0;
-    for (var i = 0; i < data.categorias.length; i++) {
-      CATEGORIAS_AFIP.push(JSON.parse(JSON.stringify(data.categorias[i])));
-    }
-    // Escala IgnacioOnline propia si el JSON la trae; si no, misma tabla que la oficial
-    var tablaIgnacio = Array.isArray(data.categoriasIgnacio) && data.categoriasIgnacio.length > 0
-      ? data.categoriasIgnacio
-      : data.categorias;
-    for (var j = 0; j < tablaIgnacio.length; j++) {
-      CATEGORIAS_IGNACIO.push(JSON.parse(JSON.stringify(tablaIgnacio[j])));
-    }
-    if (data.sumaNoRemunerativa && Array.isArray(data.sumaNoRemunerativa.brackets)) {
-      snrBrackets = data.sumaNoRemunerativa.brackets;
-    }
-    if (data.aumentos && Array.isArray(data.aumentos)) {
-      aumentosProgramados = data.aumentos;
-    }
-  }
-
-  function clonar(arr) {
-    return JSON.parse(JSON.stringify(arr));
-  }
-
-  function persistir() {
-    // Sin persistencia — cada sesión arranca limpia
-  }
-
-  function getAll() {
-    cargar();
-    return clonar(categorias);
-  }
-
-  function getById(id) {
-    cargar();
-    for (var i = 0; i < categorias.length; i++) {
-      if (categorias[i].id === id) {
-        return JSON.parse(JSON.stringify(categorias[i]));
+  function validarCategorias(cats) {
+    if (!Array.isArray(cats) || cats.length === 0) return 'El array "categorias" no puede estar vacío';
+    for (var i = 0; i < cats.length; i++) {
+      var cat = cats[i];
+      if (typeof cat.id !== 'number' || cat.id < 1 || cat.id > 5) return 'Categoría #' + (i + 1) + ': id debe ser número entre 1 y 5';
+      if (!cat.nombre || typeof cat.nombre !== 'string') return 'Categoría #' + (i + 1) + ': nombre requerido';
+      if (!cat.modalidades || typeof cat.modalidades !== 'object') return 'Categoría #' + (i + 1) + ': modalidades requerido';
+      for (var mod in cat.modalidades) {
+        if (!cat.modalidades.hasOwnProperty(mod)) continue;
+        var r = cat.modalidades[mod];
+        if (typeof r.valor_hora !== 'number' || r.valor_hora <= 0) return 'Categoría #' + (i + 1) + ' (' + mod + '): valor_hora inválido';
+        if (typeof r.valor_mensual !== 'number' || r.valor_mensual <= 0) return 'Categoría #' + (i + 1) + ' (' + mod + '): valor_mensual inválido';
       }
     }
     return null;
   }
 
-  function update(id, modalidad, campo, valor) {
-    cargar();
-    for (var i = 0; i < categorias.length; i++) {
-      if (categorias[i].id === id) {
-        if (!categorias[i].modalidades[modalidad]) {
-          categorias[i].modalidades[modalidad] = {};
+  /* Acepta el esquema nuevo (escalas[]) y el viejo (categorias[]) */
+  function normalizar(data) {
+    if (!data || typeof data !== 'object') return { error: 'JSON inválido' };
+    var lista;
+    if (Array.isArray(data.escalas) && data.escalas.length > 0) {
+      lista = data.escalas;
+    } else if (Array.isArray(data.categorias)) {
+      var p = data.periodo || (data.lastUpdated ? data.lastUpdated.substring(0, 7) : null) || hoyISO().substring(0, 7);
+      lista = [{ periodo: p, resolucion: data.fuente || 'Tabla importada', categorias: data.categorias }];
+    } else {
+      return { error: 'El archivo debe contener "escalas" o "categorias"' };
+    }
+    for (var i = 0; i < lista.length; i++) {
+      if (!/^\d{4}-\d{2}$/.test(lista[i].periodo || '')) return { error: 'Escala #' + (i + 1) + ': periodo debe tener formato AAAA-MM' };
+      var err = validarCategorias(lista[i].categorias);
+      if (err) return { error: 'Escala ' + lista[i].periodo + ': ' + err };
+    }
+    lista = clonar(lista).sort(function (a, b) { return a.periodo < b.periodo ? -1 : 1; });
+    return {
+      escalas: lista,
+      lastUpdated: data.lastUpdated || null,
+      ultimaVerificacion: data.ultimaVerificacion || data.lastUpdated || null,
+      sumaNoRemunerativa: data.sumaNoRemunerativa,
+      aumentos: data.aumentos
+    };
+  }
+
+  function ultimoPeriodo(d) { return d.escalas[d.escalas.length - 1].periodo; }
+
+  /* ¿b es más nuevo que a? Prioriza el último período y luego la fecha de verificación */
+  function esMasNuevo(b, a) {
+    if (!a) return true;
+    if (ultimoPeriodo(b) !== ultimoPeriodo(a)) return ultimoPeriodo(b) > ultimoPeriodo(a);
+    return (b.ultimaVerificacion || '') > (a.ultimaVerificacion || '');
+  }
+
+  function aplicarBase(d, nuevoOrigen) {
+    base = d;
+    escalas = clonar(d.escalas);
+    origen = nuevoOrigen;
+    if (d.sumaNoRemunerativa && Array.isArray(d.sumaNoRemunerativa.brackets)) snrBrackets = d.sumaNoRemunerativa.brackets;
+    if (Array.isArray(d.aumentos)) aumentosProgramados = d.aumentos;
+  }
+
+  function notificar() {
+    for (var i = 0; i < listeners.length; i++) {
+      try { listeners[i](getEstado()); } catch (e) { console.warn('[Categories] listener:', e); }
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Carga y actualización automática                                  */
+  /* ------------------------------------------------------------------ */
+  function cargar() {
+    if (base !== null) return;
+    aplicarBase(normalizar(EMBEBIDO), 'embebida');
+
+    var cache = LD.Storage ? LD.Storage.load(CACHE_KEY, null) : null;
+    if (cache) {
+      var c = normalizar(cache);
+      if (!c.error && esMasNuevo(c, base)) aplicarBase(c, 'cache');
+    }
+
+    descargar(0);
+  }
+
+  function descargar(idx) {
+    if (idx >= DATA_URLS.length || typeof fetch !== 'function') {
+      estadoDescarga = 'error';
+      notificar();
+      return;
+    }
+    var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 6000);
+
+    fetch(DATA_URLS[idx] + '?_=' + Date.now(), { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (json) {
+        clearTimeout(timer);
+        var d = normalizar(json);
+        if (d.error) throw new Error(d.error);
+        estadoDescarga = 'ok';
+        // La remota es la fuente de verdad salvo que el caché sea más nuevo (p. ej. URL vieja)
+        if (origen !== 'importada' && (origen !== 'cache' || !esMasNuevo(base, d))) {
+          aplicarBase(d, 'remota');
+          if (LD.Storage) LD.Storage.save(CACHE_KEY, json);
         }
-        categorias[i].modalidades[modalidad][campo] = valor;
-        persistir();
+        notificar();
+      })
+      .catch(function (e) {
+        clearTimeout(timer);
+        console.warn('[Categories] No se pudo descargar ' + DATA_URLS[idx] + ':', e.message);
+        descargar(idx + 1);
+      });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Consulta de escalas                                               */
+  /* ------------------------------------------------------------------ */
+
+  /* Devuelve la escala vigente para el mes liquidado (la última publicada con período <= mes) */
+  function getEscala(mes, anio) {
+    cargar();
+    var clave = claveP(mes, anio);
+    var elegida = null;
+    for (var i = 0; i < escalas.length; i++) {
+      if (escalas[i].periodo <= clave) elegida = escalas[i];
+    }
+    var aviso = null;
+    if (!elegida) {
+      elegida = escalas[0];
+      aviso = 'No hay escala cargada para ' + nombrePeriodo(clave) + '. Se usa la más antigua disponible (' + nombrePeriodo(elegida.periodo) + ').';
+    } else if (elegida.periodo !== clave && clave > ultimoPeriodo(base)) {
+      var hoy = hoyISO().substring(0, 7);
+      if (clave > hoy) {
+        aviso = 'Todavía no hay escala publicada para ' + nombrePeriodo(clave) + '. Se usa la vigente de ' + nombrePeriodo(elegida.periodo) + '.';
+      } else if (necesitaVerificacion()) {
+        aviso = 'La escala no se verificó en los últimos ' + DIAS_ALERTA + ' días: podría haber un aumento para ' + nombrePeriodo(clave) + ' que todavía no está cargado.';
+      }
+    }
+    return {
+      periodo: elegida.periodo,
+      resolucion: elegida.resolucion || '',
+      categorias: clonar(elegida.categorias),
+      aviso: aviso
+    };
+  }
+
+  function nombrePeriodo(clave) {
+    var meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    var p = clave.split('-');
+    return meses[parseInt(p[1], 10) - 1] + ' ' + p[0];
+  }
+
+  function necesitaVerificacion() {
+    if (!base.ultimaVerificacion) return true;
+    return diasEntre(base.ultimaVerificacion, hoyISO()) > DIAS_ALERTA;
+  }
+
+  function getEstado() {
+    cargar();
+    return {
+      origen: origen,                         // remota | cache | embebida | importada
+      descarga: estadoDescarga,               // pendiente | ok | error
+      ultimoPeriodo: ultimoPeriodo(base),
+      ultimaVerificacion: base.ultimaVerificacion,
+      desactualizada: necesitaVerificacion(),
+      editada: JSON.stringify(escalas) !== JSON.stringify(base.escalas)
+    };
+  }
+
+  function onActualizacion(fn) {
+    if (typeof fn === 'function') listeners.push(fn);
+  }
+
+  /* Categorías de la última escala (para armar el formulario) */
+  function getAll() {
+    cargar();
+    return clonar(escalas[escalas.length - 1].categorias);
+  }
+
+  function getById(id) {
+    var cats = getAll();
+    for (var i = 0; i < cats.length; i++) if (cats[i].id === id) return cats[i];
+    return null;
+  }
+
+  /* Edición manual de un valor en la escala de un período (solo en memoria) */
+  function update(id, modalidad, campo, valor, periodo) {
+    cargar();
+    var esc = null;
+    for (var i = 0; i < escalas.length; i++) if (escalas[i].periodo === periodo) esc = escalas[i];
+    if (!esc) esc = escalas[escalas.length - 1];
+    for (var j = 0; j < esc.categorias.length; j++) {
+      if (esc.categorias[j].id === id) {
+        if (!esc.categorias[j].modalidades[modalidad]) esc.categorias[j].modalidades[modalidad] = {};
+        esc.categorias[j].modalidades[modalidad][campo] = valor;
+        notificar();
         return true;
       }
     }
     return false;
   }
 
-  function validarSchema(data) {
-    if (!data || !Array.isArray(data.categorias)) {
-      return { valido: false, error: 'El archivo debe contener un array "categorias"' };
-    }
-    if (data.categorias.length === 0) {
-      return { valido: false, error: 'El array "categorias" no puede estar vacío' };
-    }
-    for (var i = 0; i < data.categorias.length; i++) {
-      var cat = data.categorias[i];
-      if (typeof cat.id !== 'number' || cat.id < 1 || cat.id > 5) {
-        return { valido: false, error: 'Categoría #' + (i + 1) + ': id debe ser número entre 1 y 5' };
-      }
-      if (!cat.nombre || typeof cat.nombre !== 'string' || cat.nombre.trim() === '') {
-        return { valido: false, error: 'Categoría #' + (i + 1) + ': nombre requerido' };
-      }
-      if (!cat.modalidades || typeof cat.modalidades !== 'object') {
-        return { valido: false, error: 'Categoría #' + (i + 1) + ': modalidades requerido' };
-      }
-      for (var mod in cat.modalidades) {
-        if (!cat.modalidades.hasOwnProperty(mod)) continue;
-        var rates = cat.modalidades[mod];
-        if (typeof rates.valor_hora !== 'number' || rates.valor_hora <= 0) {
-          return { valido: false, error: 'Categoría #' + (i + 1) + ' (' + mod + '): valor_hora debe ser número positivo' };
-        }
-        if (typeof rates.valor_mensual !== 'number' || rates.valor_mensual <= 0) {
-          return { valido: false, error: 'Categoría #' + (i + 1) + ' (' + mod + '): valor_mensual debe ser número positivo' };
-        }
-      }
-    }
-    return { valido: true };
-  }
-
   function importJSON(jsonData) {
-    var validacion = validarSchema(jsonData);
-    if (!validacion.valido) {
-      return { exito: false, error: validacion.error };
-    }
-    cargar();
-    categorias = jsonData.categorias;
-    persistir();
+    var d = normalizar(jsonData);
+    if (d.error) return { exito: false, error: d.error };
+    aplicarBase(d, 'importada');
+    notificar();
     return { exito: true };
   }
 
   function exportJSON() {
     cargar();
     return JSON.stringify({
-      version: 1,
-      categorias: categorias,
+      version: 7,
+      lastUpdated: base.lastUpdated,
+      ultimaVerificacion: base.ultimaVerificacion,
+      escalas: escalas,
       exportedAt: new Date().toISOString()
     }, null, 2);
   }
 
-  function resetToDefaults(fuente) {
-    if (fuente) fuenteActiva = fuente;
-    categorias = getFuenteDefault(fuenteActiva);
-    persistir();
-  }
-
-  function setFuente(fuente) {
-    if (!FUENTES[fuente]) return false;
-    fuenteActiva = fuente;
-    resetToDefaults(fuente);
-    return true;
-  }
-
-  function getFuente() {
-    return fuenteActiva;
-  }
-
-  function getFuentesDisponibles() {
-    var list = [];
-    for (var key in FUENTES) {
-      if (FUENTES.hasOwnProperty(key)) {
-        list.push({ id: key, nombre: FUENTES[key].nombre });
-      }
-    }
-    return list;
+  /* Descarta ediciones manuales y vuelve a la escala oficial cargada */
+  function resetToDefaults() {
+    cargar();
+    escalas = clonar(base.escalas);
+    notificar();
   }
 
   function aplicarAumentos(tabla, mes, anio) {
     var factor = 1;
     for (var i = 0; i < aumentosProgramados.length; i++) {
       var aum = aumentosProgramados[i];
-      if (anio > aum.anio || (anio === aum.anio && mes >= aum.mes)) {
-        factor *= (1 + aum.porcentaje / 100);
-      }
+      if (anio > aum.anio || (anio === aum.anio && mes >= aum.mes)) factor *= (1 + aum.porcentaje / 100);
     }
     if (factor === 1) return tabla;
-
-    var ajustada = JSON.parse(JSON.stringify(tabla));
-    for (var i = 0; i < ajustada.length; i++) {
-      for (var mod in ajustada[i].modalidades) {
-        if (!ajustada[i].modalidades.hasOwnProperty(mod)) continue;
-        var rates = ajustada[i].modalidades[mod];
-        rates.valor_hora = Math.round(rates.valor_hora * factor * 100) / 100;
-        rates.valor_mensual = Math.round(rates.valor_mensual * factor * 100) / 100;
+    var ajustada = clonar(tabla);
+    for (var k = 0; k < ajustada.length; k++) {
+      for (var mod in ajustada[k].modalidades) {
+        if (!ajustada[k].modalidades.hasOwnProperty(mod)) continue;
+        var r = ajustada[k].modalidades[mod];
+        r.valor_hora = Math.round(r.valor_hora * factor * 100) / 100;
+        r.valor_mensual = Math.round(r.valor_mensual * factor * 100) / 100;
       }
     }
     return ajustada;
   }
 
-  // Cargar al inicio
   cargar();
 
   return {
     getAll: getAll,
     getById: getById,
+    getEscala: getEscala,
+    getEstado: getEstado,
+    onActualizacion: onActualizacion,
+    nombrePeriodo: nombrePeriodo,
     update: update,
     importJSON: importJSON,
     exportJSON: exportJSON,
     resetToDefaults: resetToDefaults,
     aplicarAumentos: aplicarAumentos,
-    setFuente: setFuente,
-    getFuente: getFuente,
-    getFuentesDisponibles: getFuentesDisponibles,
-    getFuenteDefault: getFuenteDefault,
     getSnrBrackets: function () { return snrBrackets; },
     getAumentos: function () { return aumentosProgramados; }
   };

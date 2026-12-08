@@ -50,7 +50,7 @@ LD.UI = (function () {
   /* ------------------------------------------------------------------ */
   /*  Renderizado del formulario                                        */
   /* ------------------------------------------------------------------ */
-  function renderForm(container, categorias, savedState, fuentes, fuenteActual) {
+  function renderForm(container, categorias, savedState) {
     var meses = [
       'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
       'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
@@ -67,18 +67,9 @@ LD.UI = (function () {
 
     var anioActual = new Date().getFullYear();
     var opcionesAnio = '';
-    for (var a = 2026; a <= 2030; a++) {
+    for (var a = 2026; a <= Math.max(2030, anioActual + 1); a++) {
       var sel = (savedState && savedState.anio === a) ? ' selected' : (a === anioActual ? ' selected' : '');
       opcionesAnio += '<option value="' + a + '"' + sel + '>' + a + '</option>';
-    }
-
-    /* Opciones de fuente */
-    var opcionesFuente = '';
-    if (fuentes && Array.isArray(fuentes)) {
-      opcionesFuente = fuentes.map(function (f) {
-        var sel = (f.id === fuenteActual) ? ' selected' : '';
-        return '<option value="' + f.id + '"' + sel + '>' + f.nombre + '</option>';
-      }).join('');
     }
 
     var s = savedState || {};
@@ -103,16 +94,6 @@ LD.UI = (function () {
             '<label class="Form-label" for="input-anio">Año</label>' +
             '<select class="Form-input Form-select" id="input-anio">' + opcionesAnio + '</select>' +
           '</div>' +
-        '</div>' +
-      '</fieldset>' +
-
-      /* Fuente de la escala */
-      '<fieldset class="Form-fieldset">' +
-        '<legend class="Form-legend">Escala salarial de referencia</legend>' +
-        '<div class="Form-group">' +
-          '<select class="Form-input Form-select" id="input-fuente">' +
-            opcionesFuente +
-          '</select>' +
         '</div>' +
       '</fieldset>' +
 
@@ -249,7 +230,6 @@ LD.UI = (function () {
     return {
       mes: parseInt(document.getElementById('input-mes').value, 10) || 1,
       anio: parseInt(document.getElementById('input-anio').value, 10) || 2026,
-      fuente: document.getElementById('input-fuente').value || 'afip',
       modalidadPeriodo: modalidadEl ? modalidadEl.value : 'mensual',
       categoriaId: parseInt(document.getElementById('input-categoria').value, 10) || 0,
       modalidad: retiroEl ? retiroEl.value : 'con_retiro',
@@ -297,7 +277,7 @@ LD.UI = (function () {
   /* ------------------------------------------------------------------ */
   /*  Renderizado de resultados                                         */
   /* ------------------------------------------------------------------ */
-  function renderResults(container, result) {
+  function renderResults(container, result, sinScroll) {
     var rows = [
       { label: 'Básico', value: result.basico, highlight: false },
       { label: 'Antigüedad', value: result.antiguedad, highlight: false }
@@ -348,37 +328,33 @@ LD.UI = (function () {
         '</tbody>' +
       '</table>';
 
+    if (result.escala) {
+      html =
+        '<p class="EscalaAplicada">Escala aplicada: <strong>' + result.escala.nombre + '</strong>' +
+          (result.escala.resolucion ? ' · ' + result.escala.resolucion : '') + '</p>' +
+        (result.escala.aviso ? '<p class="EscalaEstado EscalaEstado--warning">' + result.escala.aviso + '</p>' : '') +
+        html;
+    }
+
     container.innerHTML = html;
 
-    // Mostrar la sección de resultado
     var section = document.getElementById('result-section');
     if (section) {
       section.classList.remove('u-hidden');
-      section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (!sinScroll) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }
 
   /* ------------------------------------------------------------------ */
   /*  Renderizado de tabla de categorías                                */
   /* ------------------------------------------------------------------ */
-  function renderCategoryTable(container, categorias, editHandler, fuenteActual) {
+  function renderCategoryTable(container, categorias, editHandler, titulo) {
     var modalidades = ['con_retiro', 'sin_retiro'];
     var modLabels = { con_retiro: 'Con retiro', sin_retiro: 'Sin retiro' };
 
-    var fuenteLabel = '';
-    if (fuenteActual) {
-      var fuentes = LD.Categories.getFuentesDisponibles();
-      for (var fi = 0; fi < fuentes.length; fi++) {
-        if (fuentes[fi].id === fuenteActual) {
-          fuenteLabel = ' — ' + fuentes[fi].nombre;
-          break;
-        }
-      }
-    }
-
     var html =
       '<div class="CategoryTable-header">' +
-        '<h3 class="CategoryTable-title">Valores de referencia' + fuenteLabel + '</h3>' +
+        '<h3 class="CategoryTable-title">' + (titulo || 'Valores de referencia') + '</h3>' +
       '</div>' +
       '<div class="CategoryTable-wrapper">' +
         '<table class="CategoryTable">' +
@@ -572,6 +548,12 @@ LD.UI = (function () {
     if (anioSelect) {
       anioSelect.addEventListener('change', actualizarAntiguedadDisplay);
     }
+
+    /* Cambio de período → cambia la escala aplicable */
+    if (typeof handlers.onPeriodoChange === 'function') {
+      if (mesSelect) mesSelect.addEventListener('change', handlers.onPeriodoChange);
+      if (anioSelect) anioSelect.addEventListener('change', handlers.onPeriodoChange);
+    }
   }
 
   function actualizarAntiguedadDisplay() {
@@ -637,15 +619,50 @@ LD.UI = (function () {
   }
 
   /* ------------------------------------------------------------------ */
-  /*  Eventos extra: fuente, etc.                                       */
+  /*  Indicador de escala vigente                                       */
   /* ------------------------------------------------------------------ */
-  function bindExtraEvents(handlers) {
-    var fuenteSelect = document.getElementById('input-fuente');
-    if (fuenteSelect && typeof handlers.onFuenteChange === 'function') {
-      fuenteSelect.addEventListener('change', function () {
-        handlers.onFuenteChange(this.value);
-      });
+  function fechaCorta(iso) {
+    if (!iso) return '—';
+    var p = iso.split('-');
+    return p[2] + '/' + p[1] + '/' + p[0];
+  }
+
+  function renderEstadoEscala(container, estado, escala) {
+    if (!container) return;
+    var tipo = 'ok';
+    var texto;
+    var ultima = LD.Categories.nombrePeriodo(estado.ultimoPeriodo);
+
+    if (estado.descarga === 'pendiente') {
+      tipo = 'info';
+      texto = 'Buscando la escala vigente…';
+    } else if (estado.origen === 'importada') {
+      tipo = 'info';
+      texto = 'Usando una tabla importada manualmente (última escala: ' + ultima + ').';
+    } else if (estado.desactualizada) {
+      tipo = 'warning';
+      texto = 'La escala no se verifica desde el ' + fechaCorta(estado.ultimaVerificacion) +
+        '. Revisá que no haya un aumento nuevo antes de pagar.';
+    } else if (estado.descarga === 'error') {
+      tipo = 'info';
+      texto = 'Sin conexión: se usa la última escala guardada (' + ultima + ', verificada el ' +
+        fechaCorta(estado.ultimaVerificacion) + ').';
+    } else {
+      texto = 'Escala actualizada automáticamente · última publicada: ' + ultima +
+        ' · verificada el ' + fechaCorta(estado.ultimaVerificacion);
     }
+
+    var detalle = escala
+      ? '<span class="EscalaEstado-detalle">Para el período elegido se aplica <strong>' +
+          LD.Categories.nombrePeriodo(escala.periodo) + '</strong>' +
+          (escala.resolucion ? ' (' + escala.resolucion + ')' : '') + '.</span>'
+      : '';
+    var editada = estado.editada
+      ? '<span class="EscalaEstado-detalle">Hay valores editados a mano en esta sesión.</span>'
+      : '';
+
+    container.className = 'EscalaEstado EscalaEstado--' + tipo;
+    container.innerHTML = '<span class="EscalaEstado-texto">' + texto + '</span>' + detalle + editada;
   }
 
   return {
@@ -659,7 +676,7 @@ LD.UI = (function () {
     showMessage: showMessage,
     bindFormEvents: bindFormEvents,
     bindCategoryEvents: bindCategoryEvents,
-    bindExtraEvents: bindExtraEvents,
+    renderEstadoEscala: renderEstadoEscala,
     scrollTo: scrollTo,
     actualizarAntiguedadDisplay: actualizarAntiguedadDisplay
   };

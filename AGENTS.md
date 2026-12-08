@@ -63,3 +63,31 @@ manualmente o importar una tabla nueva. Datos clave:
   `http.server` para desarrollo local
 - Primer change: estructura base + cálculo principal
 - Review y validación manual (comparar con calculadoras oficiales)
+
+## Actualización de escalas (automática)
+
+`data/afip-defaults.json` es la fuente de verdad. La app lo descarga en cada
+apertura (GitHub Pages), lo guarda en caché para uso offline y elige la escala
+según el **mes liquidado** (última escala con `periodo <= mes`).
+
+Esquema (v7):
+
+```json
+{
+  "version": 7,
+  "lastUpdated": "AAAA-MM-DD",          // último cambio de valores
+  "ultimaVerificacion": "AAAA-MM-DD",   // última revisión (aunque no haya cambios)
+  "escalas": [
+    { "periodo": "AAAA-MM", "resolucion": "Res. CNTCP X/AAAA — Anexo N", "categorias": [ ... ] }
+  ],
+  "categorias": [ ... ]                  // copia de la última escala (compatibilidad)
+}
+```
+
+Procedimiento mensual:
+1. Buscar si la CNTCP publicó una escala nueva (Boletín Oficial / ARCA casas particulares).
+2. Confirmar los valores con **dos fuentes independientes** antes de cargarlos.
+3. Agregar una entrada en `escalas` por cada mes nuevo (no borrar las anteriores),
+   actualizar `categorias`, `lastUpdated` y `ultimaVerificacion`.
+4. Si no hay cambios, actualizar solo `ultimaVerificacion` (si no, la app avisa a los 40 días).
+5. Mantener sincronizada la constante `EMBEBIDO` de `js/categories.js` (fallback offline).

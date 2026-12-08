@@ -7,91 +7,70 @@ var LD = window.LD || {};
 (function () {
   'use strict';
 
-  /* ------------------------------------------------------------------ */
-  /*  Estado global de la aplicación                                    */
-  /* ------------------------------------------------------------------ */
   var state = {
-    categorias: [],
-    ultimoCalculo: null,
-    configForm: {}
+    ultimoCalculo: null
   };
 
-  /* ------------------------------------------------------------------ */
-  /*  Inicialización                                                    */
-  /* ------------------------------------------------------------------ */
+  function periodoSeleccionado() {
+    var v = LD.UI.getFormValues();
+    return { mes: v.mes, anio: v.anio };
+  }
+
+  /* Indicador de escala + tabla de referencia del período elegido */
+  function refrescarEscala() {
+    var p = periodoSeleccionado();
+    var escala = LD.Categories.getEscala(p.mes, p.anio);
+
+    LD.UI.renderEstadoEscala(document.getElementById('escala-estado'), LD.Categories.getEstado(), escala);
+
+    var tableContainer = document.getElementById('category-table-container');
+    if (tableContainer) {
+      var titulo = 'Valores de ' + LD.Categories.nombrePeriodo(escala.periodo) +
+        (escala.resolucion ? ' — ' + escala.resolucion : '');
+      LD.UI.renderCategoryTable(tableContainer, escala.categorias, function (catId, modalidad, campo, valor) {
+        LD.Categories.update(catId, modalidad, campo, valor, escala.periodo);
+      }, titulo);
+    }
+  }
+
   function init() {
-    state.categorias = LD.Categories.getAll();
-    var fuenteActual = LD.Categories.getFuente();
-    var fuentes = LD.Categories.getFuentesDisponibles();
-
-    // Siempre arrancar limpio — sin persistencia entre sesiones
-    state.configForm = {};
-
-    // Renderizar formulario
+    var hoy = new Date();
     var formContainer = document.getElementById('form-container');
     if (formContainer) {
-      LD.UI.renderForm(formContainer, state.categorias, state.configForm, fuentes, fuenteActual);
+      LD.UI.renderForm(formContainer, LD.Categories.getAll(), { mes: hoy.getMonth() + 1, anio: hoy.getFullYear() });
     }
 
-    // Renderizar tabla de categorías
-    var tableContainer = document.getElementById('category-table-container');
-    if (tableContainer) {
-      LD.UI.renderCategoryTable(tableContainer, state.categorias, handleEditCategory, LD.Categories.getFuente());
-    }
-    // Bindear eventos del formulario
     LD.UI.bindFormEvents({
       onCalcular: handleCalcular,
-      onCategoriaChange: handleCategoriaChange
+      onPeriodoChange: function () {
+        refrescarEscala();
+        if (state.ultimoCalculo) handleCalcular(true);
+      }
     });
 
-    LD.UI.bindExtraEvents({
-      onFuenteChange: handleFuenteChange
+    // Cuando llega la escala publicada (o se edita / importa), refrescar todo
+    LD.Categories.onActualizacion(function () {
+      refrescarEscala();
+      if (state.ultimoCalculo) handleCalcular(true);
     });
 
-    // Mostrar antigüedad si hay fecha guardada (aunque no haya, por si el navegador autocompleta)
-    if (typeof LD.UI.actualizarAntiguedadDisplay === 'function') {
-      LD.UI.actualizarAntiguedadDisplay();
-    }
+    refrescarEscala();
+    LD.UI.actualizarAntiguedadDisplay();
   }
 
-  function handleFuenteChange(fuente) {
-    LD.Categories.setFuente(fuente);
-    state.categorias = LD.Categories.getAll();
-    state.configForm.fuente = fuente;
-
-    // Actualizar tabla de categorías
-    var tableContainer = document.getElementById('category-table-container');
-    if (tableContainer) {
-      LD.UI.renderCategoryTable(tableContainer, state.categorias, handleEditCategory, fuente);
-    }
-
-    // Recalcular si hay resultado visible
-    if (state.ultimoCalculo) {
-      handleCalcular();
-    }
-  }
-
-  /* ------------------------------------------------------------------ */
-  /*  Handlers                                                          */
-  /* ------------------------------------------------------------------ */
-
-  function handleCalcular() {
+  function handleCalcular(silencioso) {
     var formContainer = document.getElementById('form-container');
     var values = LD.UI.getFormValues();
 
-    // Validar
     var errors = LD.UI.validateForm(values);
     LD.UI.showErrors(formContainer, errors);
     if (errors.length > 0) {
-      LD.UI.scrollTo('form-section');
+      if (!silencioso) LD.UI.scrollTo('form-section');
       return;
     }
 
-    // Obtener tabla actualizada (con aumentos según período)
-    var tabla = LD.Categories.getAll();
-    tabla = LD.Categories.aplicarAumentos(tabla, values.mes, values.anio);
-
-    // Calcular
+    var escala = LD.Categories.getEscala(values.mes, values.anio);
+    var tabla = LD.Categories.aplicarAumentos(escala.categorias, values.mes, values.anio);
     var resultado = LD.Calculator.calcularSueldo(values, tabla);
 
     if (resultado.error) {
@@ -99,42 +78,22 @@ var LD = window.LD || {};
       return;
     }
 
+    resultado.escala = {
+      nombre: LD.Categories.nombrePeriodo(escala.periodo),
+      resolucion: escala.resolucion,
+      aviso: escala.aviso
+    };
     state.ultimoCalculo = resultado;
 
-    // Sin persistencia
-
-    // Mostrar resultados
     var resultContainer = document.getElementById('result-container');
     if (resultContainer) {
-      LD.UI.renderResults(resultContainer, resultado);
-    }
-
-    LD.UI.scrollTo('result-section');
-  }
-
-  function handleCategoriaChange(categoriaId) {
-    // Actualizar campos específicos si es necesario
-    state.configForm.categoriaId = categoriaId;
-  }
-
-  function handleEditCategory(catId, modalidad, campo, valor) {
-    var ok = LD.Categories.update(catId, modalidad, campo, valor);
-    if (ok) {
-      state.categorias = LD.Categories.getAll();
-      // Si hay resultado visible, recalcular automáticamente
-      if (state.ultimoCalculo) {
-        handleCalcular();
-      }
+      LD.UI.renderResults(resultContainer, resultado, silencioso === true);
     }
   }
 
-  /* ------------------------------------------------------------------ */
-  /*  Arranque                                                          */
-  /* ------------------------------------------------------------------ */
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
   } else {
     init();
   }
-
 })();

@@ -4,14 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Liquidación Doméstica</title>
-  <meta name="description" content="Calculá el sueldo de empleadas domésticas según resoluciones AFIP">
+  <meta name="description" content="Calculá el sueldo de empleadas domésticas con la escala vigente de la CNTCP">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
   <div class="App" id="app">
     <header class="App-header">
       <h1 class="App-title">Liquidación Doméstica</h1>
-      <p class="App-subtitle">Calculá sueldos según resoluciones AFIP</p>
+      <p class="App-subtitle">Calculá sueldos con la escala vigente de casas particulares</p>
+      <div id="escala-estado" class="EscalaEstado EscalaEstado--info" role="status" aria-live="polite">Buscando la escala vigente…</div>
     </header>
 
     <main class="App-main">
@@ -35,7 +36,7 @@
       <!-- Gestor de categorías -->
       <section class="Card" id="admin-section">
         <div class="Card-header">
-          <h2 class="Card-title">Gestor de Categorías AFIP</h2>
+          <h2 class="Card-title">Escala salarial del período</h2>
         </div>
         <div class="Card-body" id="category-table-container">
           <!-- rendered by ui.js -->
@@ -44,7 +45,7 @@
     </main>
 
     <footer class="App-footer">
-      <p class="App-footer-text">Valores según ARCA / IgnacioOnline — Noviembre 2026 (Res. CNTCP 6/2026 rectificada por 7/2026). Siempre verificar con la tabla oficial.</p>
+      <p class="App-footer-text">Escalas de la Comisión Nacional de Trabajo en Casas Particulares (CNTCP), publicadas por ARCA. Se actualizan automáticamente; ante dudas, verificá con la tabla oficial.</p>
     </footer>
   </div>
 
