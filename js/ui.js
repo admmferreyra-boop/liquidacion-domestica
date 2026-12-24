@@ -57,7 +57,8 @@ LD.UI = (function () {
     ];
 
     var opcionesCat = categorias.map(function (c) {
-      return '<option value="' + c.id + '">' + c.nombre + '</option>';
+      var selCat = (savedState && savedState.categoriaId === c.id) ? ' selected' : '';
+      return '<option value="' + c.id + '"' + selCat + '>' + c.nombre + '</option>';
     }).join('');
 
     var opcionesMes = meses.map(function (m, i) {
@@ -73,6 +74,14 @@ LD.UI = (function () {
     }
 
     var s = savedState || {};
+    var tipoH = s.tipoHoras || 'semanales';
+    var diasSel = Array.isArray(s.diasSemana) ? s.diasSemana : [];
+    var diasLabels = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [0, 'Dom']];
+    var diasHTML = diasLabels.map(function (d) {
+      return '<label class="Form-checkbox Form-checkbox--dia">' +
+        '<input type="checkbox" name="diasSemana" value="' + d[0] + '"' + (diasSel.indexOf(d[0]) !== -1 ? ' checked' : '') + '> ' +
+        d[1] + '</label>';
+    }).join('');
 
     /* SAC visible solo en Junio (6) o Diciembre (12) */
     var mesActual = s.mes || 1;
@@ -113,6 +122,11 @@ LD.UI = (function () {
       '<fieldset class="Form-fieldset">' +
         '<legend class="Form-legend">Datos de la empleada</legend>' +
         '<div class="Form-group">' +
+          '<label class="Form-label" for="input-nombre">Nombre (opcional)</label>' +
+          '<input class="Form-input" type="text" id="input-nombre" autocomplete="off" ' +
+            'placeholder="Nombre y apellido" value="' + escaparAttr(s.nombre || '') + '">' +
+        '</div>' +
+        '<div class="Form-group">' +
           '<label class="Form-label" for="input-categoria">Categoría</label>' +
           '<select class="Form-input Form-select" id="input-categoria">' +
             '<option value="">— Seleccionar —</option>' +
@@ -128,16 +142,27 @@ LD.UI = (function () {
         /* Tipo de horas */
         '<div class="Form-radios Form-radios--hs">' +
           '<span class="Form-label Form-label--inline">Tipo de horas</span>' +
-          radioHTML('tipoHoras', 'semanales', 'Horas semanales', s.tipoHoras) +
+          radioHTML('tipoHoras', 'calendario', 'Días fijos de la semana', s.tipoHoras) +
+          radioHTML('tipoHoras', 'semanales', 'Horas semanales (promedio)', s.tipoHoras) +
           radioHTML('tipoHoras', 'mensuales', 'Horas mensuales totales', s.tipoHoras) +
         '</div>' +
 
-        '<div class="Form-group" id="grupo-hs-semanales">' +
+        '<div class="Form-group" id="grupo-calendario"' + (tipoH === 'calendario' ? '' : ' style="display:none"') + '>' +
+          '<span class="Form-label">Días que trabaja</span>' +
+          '<div class="Form-checkboxes Form-checkboxes--dias">' + diasHTML + '</div>' +
+          '<label class="Form-label" for="input-horas-dia">Horas por día</label>' +
+          '<input class="Form-input" type="number" id="input-horas-dia" min="0.5" max="24" step="0.5" ' +
+            'placeholder="Ej: 4" value="' + (s.horasPorDia || '') + '">' +
+          '<small class="Form-helper">Cuenta los días reales del mes. Los feriados que caen en sus días se pagan igual.</small>' +
+          '<small class="Form-helper Form-helper--visible" id="horas-calendario-detalle"></small>' +
+        '</div>' +
+
+        '<div class="Form-group" id="grupo-hs-semanales"' + (tipoH === 'semanales' ? '' : ' style="display:none"') + '>' +
           '<label class="Form-label" for="input-horas">Horas semanales</label>' +
           '<input class="Form-input" type="number" id="input-horas" min="0.5" max="168" step="0.5" ' +
             'placeholder="Ej: 40" value="' + (s.horasSemanales || '') + '">' +
         '</div>' +
-        '<div class="Form-group" id="grupo-hs-mensuales" style="display:none">' +
+        '<div class="Form-group" id="grupo-hs-mensuales"' + (tipoH === 'mensuales' ? '' : ' style="display:none"') + '>' +
           '<label class="Form-label" for="input-horas-mensuales">Horas mensuales totales</label>' +
           '<input class="Form-input" type="number" id="input-horas-mensuales" min="1" max="744" step="0.5" ' +
             'placeholder="Ej: 160" value="' + (s.horasMensuales || '') + '">' +
@@ -149,6 +174,12 @@ LD.UI = (function () {
             'value="' + (s.fechaIngreso || '') + '">' +
           '<small class="Form-helper">Antigüedad: 1% por año desde sep/2020 (ARCA)</small>' +
           '<small class="Form-helper" id="antiguedad-calculada"></small>' +
+        '</div>' +
+        '<div class="Form-actions Form-actions--secundarias">' +
+          '<button type="button" class="Button Button--secondary" id="btn-guardar-empleada">Guardar datos de la empleada</button>' +
+          '<small class="Form-helper" id="empleada-guardada">' +
+            (s.guardadaEl ? 'Datos guardados en este navegador.' : 'Se guardan solo en este navegador, para no cargarlos cada mes.') +
+          '</small>' +
         '</div>' +
       '</fieldset>' +
 
@@ -170,14 +201,14 @@ LD.UI = (function () {
         '<div class="Form-group" id="grupo-sac" ' + estiloSAC + '>' +
           '<label class="Form-label" for="input-sac-meses">Meses trabajados en el semestre (SAC)</label>' +
           '<input class="Form-input" type="number" id="input-sac-meses" min="0" max="6" step="1" ' +
-            'placeholder="Ej: 6" value="' + (s.sacMeses || '') + '">' +
+            'placeholder="Automático según fecha de ingreso" value="' + (s.sacMeses || '') + '">' +
           '<label class="Form-label Form-label--secondary" for="input-sac-mejor-sueldo">' +
             'Mejor sueldo del semestre (opcional)' +
           '</label>' +
           '<input class="Form-input" type="number" id="input-sac-mejor-sueldo" min="0" step="0.01" ' +
             'placeholder="Ej: 500000" value="' + (s.mejorSalarioSemestral || '') + '">' +
-          '<small class="Form-helper">Si algún mes del semestre tuvo un sueldo mayor al actual, ' +
-            'ingresalo acá para calcular el aguinaldo correctamente</small>' +
+          '<small class="Form-helper">Con días fijos, la app compara sola los meses del semestre que tienen escala cargada. ' +
+            'Si algún mes tuvo un sueldo mayor (horas extra, otro valor), ingresalo acá.</small>' +
         '</div>' +
 
         /* Otro importe extra */
@@ -205,6 +236,10 @@ LD.UI = (function () {
     container.innerHTML = html;
   }
 
+  function escaparAttr(t) {
+    return String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  }
+
   function radioHTML(name, value, label, selected) {
     var checked = (selected === value) ? ' checked' : '';
     // Por defecto seleccionar primer radio si no hay selección
@@ -226,6 +261,9 @@ LD.UI = (function () {
     var modalidadEl = document.querySelector('input[name="modalidad"]:checked');
     var retiroEl = document.querySelector('input[name="retiro"]:checked');
     var tipoHorasEl = document.querySelector('input[name="tipoHoras"]:checked');
+    var diasEls = document.querySelectorAll('input[name="diasSemana"]:checked');
+    var diasSemana = [];
+    for (var di = 0; di < diasEls.length; di++) diasSemana.push(parseInt(diasEls[di].value, 10));
 
     return {
       mes: parseInt(document.getElementById('input-mes').value, 10) || 1,
@@ -236,6 +274,9 @@ LD.UI = (function () {
       tipoHoras: tipoHorasEl ? tipoHorasEl.value : 'semanales',
       horasSemanales: parseFloat(document.getElementById('input-horas').value) || 0,
       horasMensuales: parseFloat(document.getElementById('input-horas-mensuales').value) || 0,
+      diasSemana: diasSemana,
+      horasPorDia: parseFloat(document.getElementById('input-horas-dia').value) || 0,
+      nombre: document.getElementById('input-nombre').value.trim(),
       antiguedadAnios: calcularAntiguedadDesdeFecha(
         document.getElementById('input-fecha-ingreso').value,
         parseInt(document.getElementById('input-mes').value, 10) || 1,
@@ -259,7 +300,10 @@ LD.UI = (function () {
     if (!values.categoriaId || values.categoriaId < 1) {
       errors.push('Seleccioná una categoría');
     }
-    if (values.tipoHoras === 'semanales' || values.tipoHoras === undefined) {
+    if (values.tipoHoras === 'calendario') {
+      if (!values.diasSemana || values.diasSemana.length === 0) errors.push('Marcá los días que trabaja');
+      if (!(values.horasPorDia > 0) || values.horasPorDia > 24) errors.push('Las horas por día deben ser entre 0,5 y 24');
+    } else if (values.tipoHoras === 'semanales' || values.tipoHoras === undefined) {
       if (values.horasSemanales <= 0 || values.horasSemanales > 168) {
         errors.push('Las horas semanales deben ser entre 1 y 168');
       }
@@ -287,14 +331,15 @@ LD.UI = (function () {
       rows.push({ label: 'Zona desfavorable (31%)', value: result.zonaDesfavorable, highlight: false });
     }
 
-    var subtotalLabel = 'Subtotal';
+    var subtotalLabel = (result.sac > 0 || result.vacaciones > 0 || result.otroImporte > 0) ? 'Sueldo del mes' : 'Subtotal';
     var rowsBeforeSubtotal = rows.length;
     rows.push({ label: subtotalLabel, value: result.subtotal, highlight: false });
 
     if (result.sac > 0) {
       var sacLabel = result.sacUsaMejorSalario
-        ? ('SAC proporcional (sobre mejor sueldo del semestre: ' + formatARS(result.baseSAC) + ')')
-        : 'SAC proporcional';
+        ? ('Aguinaldo (SAC) sobre el mejor sueldo del semestre (' + formatARS(result.baseSAC) + (result.sacMejorMes ? ', ' + result.sacMejorMes : '') + ')')
+        : ('Aguinaldo (SAC) sobre ' + formatARS(result.baseSAC) + (result.sacMejorMes ? ' (' + result.sacMejorMes + ')' : ''));
+      if (result.sacMeses && result.sacMeses < 6) sacLabel += ' · ' + result.sacMeses + '/6 meses';
       rows.push({ label: sacLabel, value: result.sac, highlight: false });
     }
     if (result.vacaciones > 0) {
@@ -327,6 +372,13 @@ LD.UI = (function () {
           '</tr>' +
         '</tbody>' +
       '</table>';
+
+    if (result.detalleHoras) {
+      html = '<p class="EscalaAplicada">' + result.detalleHoras + '</p>' + html;
+    }
+    if (result.nombre) {
+      html = '<p class="EscalaAplicada">Empleada: <strong>' + escaparAttr(result.nombre) + '</strong></p>' + html;
+    }
 
     if (result.escala) {
       html =
@@ -527,8 +579,11 @@ LD.UI = (function () {
         var tipo = this.value;
         var grpSem = document.getElementById('grupo-hs-semanales');
         var grpMes = document.getElementById('grupo-hs-mensuales');
+        var grpCal = document.getElementById('grupo-calendario');
         if (grpSem) grpSem.style.display = (tipo === 'semanales') ? '' : 'none';
         if (grpMes) grpMes.style.display = (tipo === 'mensuales') ? '' : 'none';
+        if (grpCal) grpCal.style.display = (tipo === 'calendario') ? '' : 'none';
+        if (typeof handlers.onHorasChange === 'function') handlers.onHorasChange();
       });
     }
 
@@ -547,6 +602,21 @@ LD.UI = (function () {
     var anioSelect = document.getElementById('input-anio');
     if (anioSelect) {
       anioSelect.addEventListener('change', actualizarAntiguedadDisplay);
+    }
+
+    /* Días / horas por día → recalcular el detalle de horas del mes */
+    if (typeof handlers.onHorasChange === 'function') {
+      var diasInputs = document.querySelectorAll('input[name="diasSemana"]');
+      for (var dd = 0; dd < diasInputs.length; dd++) diasInputs[dd].addEventListener('change', handlers.onHorasChange);
+      var hpd = document.getElementById('input-horas-dia');
+      if (hpd) hpd.addEventListener('input', handlers.onHorasChange);
+      if (mesSelect) mesSelect.addEventListener('change', handlers.onHorasChange);
+      if (anioSelect) anioSelect.addEventListener('change', handlers.onHorasChange);
+    }
+
+    var btnGuardar = document.getElementById('btn-guardar-empleada');
+    if (btnGuardar && typeof handlers.onGuardarEmpleada === 'function') {
+      btnGuardar.addEventListener('click', handlers.onGuardarEmpleada);
     }
 
     /* Cambio de período → cambia la escala aplicable */
@@ -678,6 +748,15 @@ LD.UI = (function () {
     bindCategoryEvents: bindCategoryEvents,
     renderEstadoEscala: renderEstadoEscala,
     scrollTo: scrollTo,
+    calcularAntiguedadDesdeFecha: calcularAntiguedadDesdeFecha,
+    mostrarDetalleHoras: function (texto) {
+      var el = document.getElementById('horas-calendario-detalle');
+      if (el) el.textContent = texto || '';
+    },
+    mostrarEmpleadaGuardada: function (texto) {
+      var el = document.getElementById('empleada-guardada');
+      if (el) el.textContent = texto;
+    },
     actualizarAntiguedadDisplay: actualizarAntiguedadDisplay
   };
 })();

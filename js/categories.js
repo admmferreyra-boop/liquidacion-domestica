@@ -22,7 +22,161 @@ LD.Categories = (function () {
   /* Fallback offline — actualizar junto con data/afip-defaults.json */
   var EMBEBIDO = {
     lastUpdated: '2026-12-08',
-    ultimaVerificacion: '2026-12-08',
+    ultimaVerificacion: '2026-12-24',
+    feriados: {
+      "nota": "Feriados nacionales: si caen en un día de trabajo se pagan igual aunque no se trabaje. Los días no laborables son optativos para el empleador y no se suman solos.",
+      "2026": [
+        {
+          "fecha": "2026-01-01",
+          "nombre": "Año Nuevo"
+        },
+        {
+          "fecha": "2026-02-16",
+          "nombre": "Carnaval"
+        },
+        {
+          "fecha": "2026-02-17",
+          "nombre": "Carnaval"
+        },
+        {
+          "fecha": "2026-03-24",
+          "nombre": "Día de la Memoria"
+        },
+        {
+          "fecha": "2026-04-02",
+          "nombre": "Malvinas"
+        },
+        {
+          "fecha": "2026-04-03",
+          "nombre": "Viernes Santo"
+        },
+        {
+          "fecha": "2026-05-01",
+          "nombre": "Día del Trabajador"
+        },
+        {
+          "fecha": "2026-05-25",
+          "nombre": "Revolución de Mayo"
+        },
+        {
+          "fecha": "2026-06-15",
+          "nombre": "Paso a la Inmortalidad de Güemes (trasladado)"
+        },
+        {
+          "fecha": "2026-06-20",
+          "nombre": "Paso a la Inmortalidad de Belgrano"
+        },
+        {
+          "fecha": "2026-07-09",
+          "nombre": "Día de la Independencia"
+        },
+        {
+          "fecha": "2026-08-17",
+          "nombre": "Paso a la Inmortalidad de San Martín"
+        },
+        {
+          "fecha": "2026-10-12",
+          "nombre": "Día del Respeto a la Diversidad Cultural"
+        },
+        {
+          "fecha": "2026-11-23",
+          "nombre": "Día de la Soberanía Nacional (trasladado)"
+        },
+        {
+          "fecha": "2026-12-08",
+          "nombre": "Inmaculada Concepción de María"
+        },
+        {
+          "fecha": "2026-12-25",
+          "nombre": "Navidad"
+        }
+      ],
+      "2027": [
+        {
+          "fecha": "2027-01-01",
+          "nombre": "Año Nuevo"
+        },
+        {
+          "fecha": "2027-02-08",
+          "nombre": "Carnaval"
+        },
+        {
+          "fecha": "2027-02-09",
+          "nombre": "Carnaval"
+        },
+        {
+          "fecha": "2027-03-24",
+          "nombre": "Día de la Memoria"
+        },
+        {
+          "fecha": "2027-03-26",
+          "nombre": "Viernes Santo"
+        },
+        {
+          "fecha": "2027-04-02",
+          "nombre": "Malvinas"
+        },
+        {
+          "fecha": "2027-05-01",
+          "nombre": "Día del Trabajador"
+        },
+        {
+          "fecha": "2027-05-25",
+          "nombre": "Revolución de Mayo"
+        },
+        {
+          "fecha": "2027-06-20",
+          "nombre": "Paso a la Inmortalidad de Belgrano"
+        },
+        {
+          "fecha": "2027-06-21",
+          "nombre": "Paso a la Inmortalidad de Güemes (trasladado)"
+        },
+        {
+          "fecha": "2027-07-09",
+          "nombre": "Día de la Independencia"
+        },
+        {
+          "fecha": "2027-08-16",
+          "nombre": "Paso a la Inmortalidad de San Martín (trasladado)"
+        },
+        {
+          "fecha": "2027-10-11",
+          "nombre": "Día del Respeto a la Diversidad Cultural (trasladado)"
+        },
+        {
+          "fecha": "2027-12-08",
+          "nombre": "Inmaculada Concepción de María"
+        },
+        {
+          "fecha": "2027-12-25",
+          "nombre": "Navidad"
+        }
+      ],
+      "noLaborables": [
+        {
+          "fecha": "2026-03-23",
+          "nombre": "Día no laborable turístico"
+        },
+        {
+          "fecha": "2026-04-02",
+          "nombre": "Jueves Santo"
+        },
+        {
+          "fecha": "2026-07-10",
+          "nombre": "Día no laborable turístico"
+        },
+        {
+          "fecha": "2026-12-07",
+          "nombre": "Día no laborable turístico"
+        },
+        {
+          "fecha": "2027-03-25",
+          "nombre": "Jueves Santo"
+        }
+      ],
+      "pendientes": "2027: Día de la Soberanía (sáb 20/11) puede trasladarse por decreto; días turísticos 2027 aún no definidos al 24/12/2026."
+    },
     escalas: [
       {
         "periodo": "2026-11",
@@ -250,7 +404,8 @@ LD.Categories = (function () {
       lastUpdated: data.lastUpdated || null,
       ultimaVerificacion: data.ultimaVerificacion || data.lastUpdated || null,
       sumaNoRemunerativa: data.sumaNoRemunerativa,
-      aumentos: data.aumentos
+      aumentos: data.aumentos,
+      feriados: data.feriados || null
     };
   }
 
@@ -264,6 +419,7 @@ LD.Categories = (function () {
   }
 
   function aplicarBase(d, nuevoOrigen) {
+    if (!d.feriados && base && base.feriados) d.feriados = base.feriados;
     base = d;
     escalas = clonar(d.escalas);
     origen = nuevoOrigen;
@@ -425,7 +581,7 @@ LD.Categories = (function () {
   function exportJSON() {
     cargar();
     return JSON.stringify({
-      version: 7,
+      version: 8,
       lastUpdated: base.lastUpdated,
       ultimaVerificacion: base.ultimaVerificacion,
       escalas: escalas,
@@ -459,9 +615,33 @@ LD.Categories = (function () {
     return ajustada;
   }
 
+  /* Feriados nacionales del año como mapa { 'AAAA-MM-DD': nombre }. null si el año no está cargado */
+  function getFeriados(anio) {
+    cargar();
+    var f = base.feriados || EMBEBIDO.feriados;
+    var lista = f && f[String(anio)];
+    if (!Array.isArray(lista)) return null;
+    var mapa = {};
+    for (var i = 0; i < lista.length; i++) mapa[lista[i].fecha] = lista[i].nombre;
+    return mapa;
+  }
+
+  function getNoLaborables(anio) {
+    cargar();
+    var f = base.feriados || EMBEBIDO.feriados;
+    var mapa = {};
+    var lista = (f && f.noLaborables) || [];
+    for (var i = 0; i < lista.length; i++) {
+      if (lista[i].fecha.indexOf(String(anio)) === 0) mapa[lista[i].fecha] = lista[i].nombre;
+    }
+    return mapa;
+  }
+
   cargar();
 
   return {
+    getFeriados: getFeriados,
+    getNoLaborables: getNoLaborables,
     getAll: getAll,
     getById: getById,
     getEscala: getEscala,

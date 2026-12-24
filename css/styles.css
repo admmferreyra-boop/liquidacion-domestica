@@ -721,3 +721,22 @@ a:hover { text-decoration: underline; }
   font-size: 0.85rem;
   color: var(--color-text-secondary);
 }
+
+/* ------------------------------------------------------------------ */
+/*  Días fijos de la semana y ficha de la empleada                    */
+/* ------------------------------------------------------------------ */
+.Form-checkboxes--dias {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 6px 0 12px;
+}
+
+.Form-checkbox--dia {
+  align-items: center;
+}
+
+.Form-actions--secundarias {
+  margin-top: var(--gap);
+  text-align: left;
+}

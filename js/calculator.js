@@ -30,6 +30,12 @@ LD.Calculator = (function () {
     var rates = cat.modalidades[modalidad];
     if (!rates) return 0;
 
+    if (tipoHoras === 'calendario') {
+      // horasMensuales = horas reales del mes (incluye feriados pagos). Desde 24 h semanales rige el mensual
+      if ((parseFloat(horasSemanales) || 0) >= 24) return rates.valor_mensual;
+      return redondear(rates.valor_hora * (parseFloat(horasMensuales) || 0));
+    }
+
     if (tipoHoras === 'mensuales') {
       var hm = parseFloat(horasMensuales) || 0;
       return redondear(rates.valor_hora * hm);
@@ -43,6 +49,30 @@ LD.Calculator = (function () {
     } else {
       return rates.valor_mensual;
     }
+  }
+
+  /**
+   * Horas reales de un mes según los días de la semana trabajados.
+   * diasSemana: array de 0 (domingo) a 6 (sábado). horasPorDia: número.
+   * feriados: mapa { 'AAAA-MM-DD': nombre } — si un feriado cae en día de trabajo se paga igual.
+   * noLaborables: mapa — se informan pero se cuentan como día trabajado (son optativos).
+   */
+  function horasDelMes(anio, mes, diasSemana, horasPorDia, feriados, noLaborables) {
+    var res = { dias: 0, horas: 0, horasSemanales: 0, feriadosPagos: [], noLaborables: [] };
+    var hpd = parseFloat(horasPorDia) || 0;
+    if (!Array.isArray(diasSemana) || diasSemana.length === 0 || hpd <= 0) return res;
+    var ultimo = new Date(anio, mes, 0).getDate();
+    for (var d = 1; d <= ultimo; d++) {
+      var dow = new Date(anio, mes - 1, d).getDay();
+      if (diasSemana.indexOf(dow) === -1) continue;
+      var iso = anio + '-' + (mes < 10 ? '0' : '') + mes + '-' + (d < 10 ? '0' : '') + d;
+      res.dias++;
+      if (feriados && feriados[iso]) res.feriadosPagos.push({ fecha: iso, nombre: feriados[iso] });
+      else if (noLaborables && noLaborables[iso]) res.noLaborables.push({ fecha: iso, nombre: noLaborables[iso] });
+    }
+    res.horas = redondear(res.dias * hpd);
+    res.horasSemanales = redondear(diasSemana.length * hpd);
+    return res;
   }
 
   /**
@@ -131,14 +161,17 @@ LD.Calculator = (function () {
       inputs.horasSemanales, inputs.horasMensuales, tipoHoras, tabla
     );
 
-    var antiguedad = calcularAntiguedad(basico, inputs.antiguedadAnios);
-    var subtotal = redondear(basico + antiguedad);
-
     var zonaDesfavorable = inputs.zonaDesfavorable
       ? calcularZonaDesfavorable(basico)
       : 0;
 
-    var horasParaSNR = (tipoHoras === 'mensuales')
+    // ARCA: el adicional por zona desfavorable integra la base de la antigüedad
+    var antiguedad = calcularAntiguedad(redondear(basico + zonaDesfavorable), inputs.antiguedadAnios);
+    var subtotal = redondear(basico + antiguedad + zonaDesfavorable);
+
+    var horasParaSNR = (tipoHoras === 'calendario')
+      ? (parseFloat(inputs.horasSemanales) || 0)
+      : (tipoHoras === 'mensuales')
       ? redondear(inputs.horasMensuales * 12 / 52)
       : (parseFloat(inputs.horasSemanales) || 0);
 
@@ -146,7 +179,7 @@ LD.Calculator = (function () {
       ? calcularSumaNoRemunerativa(horasParaSNR)
       : 0;
 
-    var baseSAC = redondear(subtotal + zonaDesfavorable);
+    var baseSAC = subtotal;
 
     /* Mejor sueldo del semestre — si el usuario ingresó uno mayor al actual, se usa para SAC */
     var mejorSalarioSemestral = (inputs.mejorSalarioSemestral && parseFloat(inputs.mejorSalarioSemestral) > 0)
@@ -168,7 +201,7 @@ LD.Calculator = (function () {
       ? redondear(parseFloat(inputs.otroImporte))
       : 0;
 
-    var total = redondear(subtotal + zonaDesfavorable + sumaNR + sac + vacaciones + otroImporte);
+    var total = redondear(subtotal + sumaNR + sac + vacaciones + otroImporte);
 
     return {
       basico: basico,
@@ -194,6 +227,7 @@ LD.Calculator = (function () {
     calcularSumaNoRemunerativa: calcularSumaNoRemunerativa,
     calcularSAC: calcularSAC,
     calcularVacaciones: calcularVacaciones,
+    horasDelMes: horasDelMes,
     calcularSueldo: calcularSueldo
   };
 })();
