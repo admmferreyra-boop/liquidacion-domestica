@@ -92,7 +92,8 @@ Procedimiento mensual:
    actualizar `categorias`, `lastUpdated` y `ultimaVerificacion`.
 4. Si no hay cambios, actualizar solo `ultimaVerificacion` (si no, la app avisa a los 40 días).
 5. Mantener sincronizada la constante `EMBEBIDO` de `js/categories.js` (fallback offline).
-6. Antes de fin de año, cargar en `feriados` los del año siguiente (fecha ya trasladada) y los días no laborables.
+6. Si cambia JS o CSS, subir el `?v=` de los `<script>` y del CSS en `index.html` (GitHub Pages cachea 10 minutos).
+7. Antes de fin de año, cargar en `feriados` los del año siguiente (fecha ya trasladada) y los días no laborables.
 
 ## Horas, feriados, antigüedad y SAC
 
